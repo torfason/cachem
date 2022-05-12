@@ -11,6 +11,7 @@ cache_disk_deterministic <- function(...) {
 
 
 test_that("cache_disk: handling missing values", {
+  set.seed(42)
   d <- cache_disk()
   expect_true(is.key_missing(d$get("abcd")))
   d$set("a", 100)
@@ -49,6 +50,7 @@ test_that("cache_disk: handling missing values", {
   d <- cache_disk(missing = !!expr)
   expect_error(d$get("y"), "^Missing key$")
   expect_error(d$get("y"), "^Missing key$") # Make sure a second time also throws
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 
@@ -59,16 +61,26 @@ test_that("cache_disk: pruning respects max_n", {
   skip_on_cran()
   delay <- 0.01
 
+  set.seed(42)
   d <- cache_disk_deterministic(max_n = 3)
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
   # NOTE: The short delays after each item are meant to tests more reliable on
   # CI systems.
-  d$set("a", rnorm(100)); Sys.sleep(delay)
-  d$set("b", rnorm(100)); Sys.sleep(delay)
-  d$set("c", rnorm(100)); Sys.sleep(delay)
-  d$set("d", rnorm(100)); Sys.sleep(delay)
-  d$set("e", rnorm(100)); Sys.sleep(delay)
+  arand <- rnorm(100)
+  brand <- rnorm(100)
+  crand <- rnorm(100)
+  drand <- rnorm(100)
+  erand <- rnorm(100)
+
+  set.seed(42)
+  d$set("a", arand); Sys.sleep(delay)
+  d$set("b", brand); Sys.sleep(delay)
+  d$set("c", crand); Sys.sleep(delay)
+  d$set("d", drand); Sys.sleep(delay)
+  d$set("e", erand); Sys.sleep(delay)
   d$prune()
   expect_identical(sort(d$keys()), c("c", "d", "e"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that("cache_disk: pruning respects max_size", {
@@ -76,12 +88,17 @@ test_that("cache_disk: pruning respects max_size", {
   delay <- 0.01
 
   d <- cache_disk_deterministic(max_size = 200)
-  d$set("a", rnorm(100)); Sys.sleep(delay)
-  d$set("b", rnorm(100)); Sys.sleep(delay)
-  d$set("c", 1);          Sys.sleep(delay)
+
+  arand <- rnorm(100)
+  brand <- rnorm(100)
+  drand <- rnorm(100)
+  set.seed(42)
+  d$set("a", arand); Sys.sleep(delay)
+  d$set("b", brand); Sys.sleep(delay)
+  d$set("c", 1);     Sys.sleep(delay)
   d$prune()
   expect_identical(sort(d$keys()), c("c"))
-  d$set("d", rnorm(100)); Sys.sleep(delay)
+  d$set("d", drand); Sys.sleep(delay)
   # Objects are pruned with oldest first, so even though "c" would fit in the
   # cache, it is removed after adding "d" (and "d" is removed as well because it
   # doesn't fit).
@@ -91,6 +108,7 @@ test_that("cache_disk: pruning respects max_size", {
   d$set("f", 3);          Sys.sleep(delay)
   d$prune()
   expect_identical(sort(d$keys()), c("e", "f"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 # Issue shiny#3033
@@ -102,15 +120,22 @@ test_that("cache_disk: pruning respects both max_n and max_size", {
   # like 1:100 will be stored very efficiently by R's ALTREP, and won't exceed
   # the max_size. We want each of these objects to exceed max_size so that
   # they'll be pruned.
-  d$set("a", rnorm(100))
-  d$set("b", rnorm(100))
-  d$set("c", rnorm(100))
-  d$set("d", rnorm(100))
-  d$set("e", rnorm(100))
+  arand <- rnorm(100)
+  brand <- rnorm(100)
+  crand <- rnorm(100)
+  drand <- rnorm(100)
+  erand <- rnorm(100)
+  set.seed(42)
+  d$set("a", arand)
+  d$set("b", brand)
+  d$set("c", crand)
+  d$set("d", drand)
+  d$set("e", erand)
   Sys.sleep(0.1)  # For systems that have low mtime resolution.
   d$set("f", 1)   # This object is small and shouldn't be pruned.
   d$prune()
   expect_identical(d$keys(), "f")
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 # Return TRUE if the Sys.setFileTime() has subsecond resolution, FALSE
@@ -129,6 +154,7 @@ setfiletime_has_subsecond_resolution <- function() {
 
 test_that('cache_disk: pruning with evict="lru"', {
   skip_on_cran()
+  set.seed(42)
   delay <- 0.01
   # For lru tests, make sure there's sub-second resolution for
   # Sys.setFileTime(), because that's what the lru code uses to update times.
@@ -153,10 +179,12 @@ test_that('cache_disk: pruning with evict="lru"', {
   d$set("f", 3); Sys.sleep(delay)
   d$prune()
   expect_identical(sort(d$keys()), c("b", "f"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that('cache_disk: pruning with evict="fifo"', {
   skip_on_cran()
+  set.seed(42)
   delay <- 0.01
 
   d <- cache_disk_deterministic(max_n = 2, evict = "fifo")
@@ -175,11 +203,13 @@ test_that('cache_disk: pruning with evict="fifo"', {
   d$set("f", 3); Sys.sleep(delay)
   d$prune()
   expect_identical(sort(d$keys()), c("e", "f"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 
 test_that("cache_disk: pruning throttling", {
   skip_on_cran()
+  set.seed(42)
   delay <- 0.01
 
   # Pruning won't happen when the number of items is less than prune_rate AND
@@ -207,9 +237,11 @@ test_that("cache_disk: pruning throttling", {
   Sys.sleep(5)
   d$set("f", 1); Sys.sleep(delay)
   expect_identical(sort(d$keys()), c("e", "f"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that("destroy_on_finalize works", {
+  set.seed(42)
   d <- cache_disk(destroy_on_finalize = TRUE)
   cache_dir <- d$info()$dir
 
@@ -217,10 +249,12 @@ test_that("destroy_on_finalize works", {
   rm(d)
   gc()
   expect_false(dir.exists(cache_dir))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 
 test_that("Warnings for caching reference objects", {
+  set.seed(42)
   d <- cache_disk(warn_ref_objects = TRUE)
   expect_warning(d$set("a", new.env()))
   expect_warning(d$set("a", function() NULL))
@@ -231,4 +265,5 @@ test_that("Warnings for caching reference objects", {
   expect_silent(d$set("a", new.env()))
   expect_silent(d$set("a", function() NULL))
   expect_silent(d$set("a", fastmap()))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })

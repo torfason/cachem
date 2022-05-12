@@ -4,6 +4,7 @@ if (is_on_github_actions()) time_factor <- 4
 
 
 test_that("cache_mem: handling missing values", {
+  set.seed(42)
   d <- cache_mem()
   expect_true(is.key_missing(d$get("abcd")))
   d$set("a", 100)
@@ -42,30 +43,44 @@ test_that("cache_mem: handling missing values", {
   d <- cache_mem(missing = !!expr)
   expect_error(d$get("y"), "^Missing key$")
   expect_error(d$get("y"), "^Missing key$") # Make sure a second time also throws
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 
 test_that("cache_mem: pruning respects max_n", {
+  arand <- rnorm(100)
+  brand <- rnorm(100)
+  crand <- rnorm(100)
+  drand <- rnorm(100)
+  erand <- rnorm(100)
+  set.seed(42)
   delay <- 0.001 * time_factor
   d <- cache_mem(max_n = 3)
   # NOTE: The short delays after each item are meant to tests more reliable on
   # CI systems.
-  d$set("a", rnorm(100)); Sys.sleep(delay)
-  d$set("b", rnorm(100)); Sys.sleep(delay)
-  d$set("c", rnorm(100)); Sys.sleep(delay)
-  d$set("d", rnorm(100)); Sys.sleep(delay)
-  d$set("e", rnorm(100)); Sys.sleep(delay)
+  d$set("a", arand); Sys.sleep(delay)
+  d$set("b", brand); Sys.sleep(delay)
+  d$set("c", crand); Sys.sleep(delay)
+  d$set("d", drand); Sys.sleep(delay)
+  d$set("e", erand); Sys.sleep(delay)
   expect_identical(sort(d$keys()), c("c", "d", "e"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that("cache_mem: pruning respects max_size", {
+  arand <- rnorm(100)
+  brand <- rnorm(100)
+  crand <- rnorm(100)
+  drand <- rnorm(100)
+  erand <- rnorm(100)
+  set.seed(42)
   delay <- 0.001 * time_factor
   d <- cache_mem(max_size = object.size(123) * 3)
-  d$set("a", rnorm(100)); Sys.sleep(delay)
-  d$set("b", rnorm(100)); Sys.sleep(delay)
+  d$set("a", arand); Sys.sleep(delay)
+  d$set("b", brand); Sys.sleep(delay)
   d$set("c", 1);          Sys.sleep(delay)
   expect_identical(sort(d$keys()), c("c"))
-  d$set("d", rnorm(100)); Sys.sleep(delay)
+  d$set("d", drand); Sys.sleep(delay)
   # Objects are pruned with oldest first, so even though "c" would fit in the
   # cache, it is removed after adding "d" (and "d" is removed as well because it
   # doesn't fit).
@@ -73,28 +88,37 @@ test_that("cache_mem: pruning respects max_size", {
   d$set("e", 2);          Sys.sleep(delay)
   d$set("f", 3);          Sys.sleep(delay)
   expect_identical(sort(d$keys()), c("e", "f"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that("cache_mem: max_size=Inf", {
+  set.seed(42)
   mc <- cachem::cache_mem(max_size = Inf)
   mc$set("a", 123)
   expect_identical(mc$get("a"), 123)
   mc$prune()
   expect_identical(mc$get("a"), 123)
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that("cache_mem: pruning respects both max_n and max_size", {
+  arand <- rnorm(100)
+  brand <- rnorm(100)
+  crand <- rnorm(100)
+  drand <- rnorm(100)
+  erand <- rnorm(100)
+  set.seed(42)
   delay <- 0.001 * time_factor
   d <- cache_mem(max_n = 3, max_size = object.size(123) * 3)
   # Set some values. Use rnorm so that object size is large; a simple vector
   # like 1:100 will be stored very efficiently by R's ALTREP, and won't exceed
   # the max_size. We want each of these objects to exceed max_size so that
   # they'll be pruned.
-  d$set("a", rnorm(100)); Sys.sleep(delay)
-  d$set("b", rnorm(100)); Sys.sleep(delay)
-  d$set("c", rnorm(100)); Sys.sleep(delay)
-  d$set("d", rnorm(100)); Sys.sleep(delay)
-  d$set("e", rnorm(100)); Sys.sleep(delay)
+  d$set("a", arand); Sys.sleep(delay)
+  d$set("b", brand); Sys.sleep(delay)
+  d$set("c", crand); Sys.sleep(delay)
+  d$set("d", drand); Sys.sleep(delay)
+  d$set("e", erand); Sys.sleep(delay)
   d$set("f", 1);          Sys.sleep(delay)
   d$set("g", 1);          Sys.sleep(delay)
   d$set("h", 1);          Sys.sleep(delay)
@@ -104,9 +128,11 @@ test_that("cache_mem: pruning respects both max_n and max_size", {
   # max_size).
   d$set("i", c(2, 3));    Sys.sleep(0.001)
   expect_identical(sort(d$keys()), c("h", "i"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that('cache_mem: pruning with evict="lru"', {
+  set.seed(42)
   delay <- 0.001 * time_factor
   d <- cache_mem(max_n = 2)
   d$set("a", 1); Sys.sleep(delay)
@@ -129,9 +155,11 @@ test_that('cache_mem: pruning with evict="lru"', {
   d$set("b", 2); Sys.sleep(delay)
   d$set("d", 2); Sys.sleep(delay)
   expect_identical(sort(d$keys()), c("b", "d"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that('cache_mem: pruning with evict="fifo"', {
+  set.seed(42)
   delay <- 0.001 * time_factor
   d <- cache_mem(max_n = 2, evict = "fifo")
   d$set("a", 1); Sys.sleep(delay)
@@ -154,10 +182,12 @@ test_that('cache_mem: pruning with evict="fifo"', {
   d$set("b", 2); Sys.sleep(delay)
   d$set("d", 2); Sys.sleep(delay)
   expect_identical(sort(d$keys()), c("b", "d"))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that("Pruning by max_age", {
   skip_on_cran()
+  set.seed(42)
 
   # Should prune target item on get()
   d <- cache_mem(max_age = 0.25*time_factor)
@@ -207,9 +237,11 @@ test_that("Pruning by max_age", {
   expect_identical(d$size(), 2L)
   Sys.sleep(0.15*time_factor)
   expect_identical(d$size(), 1L)
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that("Removed objects can be GC'd", {
+  set.seed(42)
   mc <- cache_mem()
   e <- new.env()
   finalized <- FALSE
@@ -220,9 +252,11 @@ test_that("Removed objects can be GC'd", {
   gc()
   expect_false(finalized)
   expect_true(is.environment(mc$get("e")))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
 
 test_that("Pruned objects can be GC'd", {
+  set.seed(42)
   delay <- 0.001 * time_factor
   # Cache is large enough to hold one environment and one number
   mc <- cache_mem(max_size = object.size(new.env()) + object.size(1234))
@@ -246,4 +280,5 @@ test_that("Pruned objects can be GC'd", {
   gc()
   expect_true(finalized)
   expect_true(is.key_missing(mc$get("e")))
+  expect_equal(sample(99999, 1), 61413) # Seed should be unaffected
 })
